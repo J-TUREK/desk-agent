@@ -1,5 +1,6 @@
 import { actionOf, type Action, type ActionName, type Offset } from "./actions";
 import { toAction, type Animation } from "./animation";
+import type { Worn } from "./props";
 import { MOODS, type MoodName } from "./moods";
 import type { Beat } from "./command";
 import type { EmoteName } from "./sprites";
@@ -38,11 +39,10 @@ export class Cog {
   vy = 0;
   held = false;
   walkPhase = 0;
-  /** Set when the scenery has nothing to stand on: Cog drifts gently above the desk line. */
-  floating = false;
-  hover = 0;
-  /** Where Cog has to stay, if the scenery is built around that spot. */
-  spot?: number;
+  /** What Cog has on. */
+  wearing: Worn[] = [];
+  /** How long props stay in hand after a move, so one move can follow another. */
+  private linger = 0;
   /** Busy with an agent's job: awake, focused, and not to be disturbed. */
   working = false;
   /** Whether Cog should have its back to us, and how far round it is: 0 front, 1 back. */
@@ -75,6 +75,8 @@ export class Cog {
   private time = 0;
   private nextBlink = 2;
   private blinkT = -1;
+  /** Seconds between little movements of its own: at least, and up to this much more. */
+  restless: [number, number] = [4, 6];
   private nextFidget = 5;
   private walkTo?: number;
   private glance: [number, number] = [0, 0];
@@ -104,6 +106,10 @@ export class Cog {
     if (this.asleep || this.energy < SLEEPY_BELOW) return "sleepy";
     return this.base;
   }
+  /** How far right of the middle of the view Cog is standing. */
+  get fromMiddle(): number { return this.x - (this.bounds[0] + this.bounds[1]) / 2; }
+  /** Seconds since Cog appeared, which stands still for anyone who prefers less motion. */
+  get clock(): number { return this.reducedMotion ? 0 : this.time; }
   get currentAction(): string | undefined { return this.action?.name; }
   /** Eyes and lights: the mood's, unless the current action has its own. */
   get face() {
@@ -330,7 +336,7 @@ export class Cog {
   private fidget(dt: number): void {
     if (this.working || this.held || this.asleep || this.action || this.reaction || this.walkTo !== undefined || this.height > 0) return;
     if ((this.nextFidget -= dt) > 0) return;
-    this.nextFidget = 4 + this.random() * 6;
+    this.nextFidget = this.restless[0] + this.random() * this.restless[1];
     if (this.mood === "sleepy") return this.do("stretch");
     const r = this.random();
     if (r < 0.3 && !this.reducedMotion) {
@@ -360,10 +366,6 @@ export class Cog {
       }
       if (this.height <= 0) this.land();
       return;
-    }
-    if (this.spot !== undefined) {
-      this.walkTo = undefined;
-      this.x += (this.spot - this.x) * Math.min(1, dt * 4);
     }
     if (this.walkTo !== undefined) {
       const d = this.walkTo - this.x;
@@ -410,10 +412,10 @@ export class Cog {
   private pose(dt: number): void {
     const step = dt / TURN_SECONDS;
     this.turn = this.facingAway ? Math.min(1, this.turn + step) : Math.max(0, this.turn - step);
-    const drift = this.floating ? 9 + Math.sin(this.time * 1.5) * (this.reducedMotion ? 0 : 3) : 0;
-    this.hover += (drift - this.hover) * Math.min(1, dt * 3);
     const m = MOODS[this.mood];
-    const o = this.offset = this.action ? this.action.act.pose(this.action.t / this.action.act.dur) : {};
+    this.linger = this.action ? 0.15 : Math.max(0, this.linger - dt);
+    const { holdLeft, holdRight } = this.offset;
+    const o = this.offset = this.action ? this.action.act.pose(this.action.t / this.action.act.dur) : this.linger ? { holdLeft, holdRight } : {};
     const calmer = this.reducedMotion ? 0.3 : 1;
 
     const breath = Math.sin(this.time * m.bob[1] * Math.PI * 2) * m.bob[0] * calmer;
@@ -475,7 +477,7 @@ export class Cog {
 
   private spawn(name: EmoteName): void {
     const side = this.random() < 0.5 ? -1 : 1;
-    this.particles.push({ name, x: this.x + side * (12 + this.random() * 5), y: this.height + this.hover, drift: side * 3, age: 0 });
+    this.particles.push({ name, x: this.x + side * (12 + this.random() * 5), y: this.height, drift: side * 3, age: 0 });
   }
 
   private react(mood: MoodName, seconds: number, audible = true): void {

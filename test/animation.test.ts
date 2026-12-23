@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { parseAnimation, toAction, type Animation } from "../src/animation";
 import { Cog } from "../src/cog";
-import { drawScene } from "../src/draw";
+import { drawCog } from "../src/draw";
 import { MOODS } from "../src/moods";
 import { Pixels } from "../src/pixels";
 import { PROPS } from "../src/props";
@@ -46,17 +46,17 @@ describe("props", () => {
   it("accepts an invented prop", () => expect(parseAnimation(holding({ flag }, { holdRight: "flag", tiltRight: 90, item: "ball", itemAt: [30, -20] })).ok).toBe(true));
   it.each([
     ["an unknown prop", {}, { holdLeft: "sword" }], ["an inherited name", {}, { holdLeft: "toString" }],
-    ["a built-in name", { ball: flag }, {}], ["a reserved name", { none: flag }, {}],
+    ["a reserved name", { with: flag }, {}], ["another reserved name", { none: flag }, {}],
     ["a missing colour", { flag: { ...flag, colours: { h: "#010203" } } }, {}], ["a bad colour", { flag: { ...flag, colours: { h: "red", r: "#000000" } } }, {}],
     ["a huge drawing", { flag: { ...flag, rows: ["h".repeat(17)] } }, {}], ["a grip outside", { flag: { ...flag, grip: [40, 0] } }, {}],
-    ["extra fields", { flag: { ...flag, html: "x" } }, {}], ["too many", { a: flag, b: flag, c: flag, d: flag, e: flag }, {}],
+    ["extra fields", { flag: { ...flag, html: "x" } }, {}], ["too many", Object.fromEntries([..."abcdefghijklm"].map((n) => [n, flag])), {}],
   ])("rejects %s", (_, props, frame) => expect(parseAnimation(holding(props, frame)).ok).toBe(false));
   it("shows what is held and what is loose, then puts them away", () => {
     const c = new Cog(48, () => {}, () => 0.5);
     c.setBounds(96);
     const count = (rgb: number) => {
       const p = new Pixels(96, 96);
-      drawScene(p, c);
+      drawCog(p, c);
       const one = new Pixels(1, 1);
       one.set(0, 0, rgb);
       return p.data.filter((v) => v === one.raw(0, 0)).length;

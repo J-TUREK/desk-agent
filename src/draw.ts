@@ -1,13 +1,12 @@
 import type { Cog, Zone } from "./cog";
 import { Pixels } from "./pixels";
-import type { Shown } from "./props";
+import { SPOTS, type Shown, type Worn } from "./props";
 import { EMOTES, EYES } from "./sprites";
-import { Stage } from "./stage";
 
 const C = {
   line: 0x142c38,
-  tealHi: 0x86dcc4, teal: 0x3fa798, tealLo: 0x277a7c,
-  copHi: 0xf6bf85, cop: 0xd4824c, copLo: 0x93502f,
+  shellHi: 0x86dcc4, shell: 0x3fa798, shellLo: 0x277a7c,
+  trimHi: 0xf6bf85, trim: 0xd4824c, trimLo: 0x93502f,
   visor: 0x10212c, visorHi: 0x24404d,
 };
 
@@ -27,7 +26,7 @@ interface Anatomy { bottom: number; top: number; height: number; wide: number; f
 
 function anatomy(cog: Cog, ground: number): Anatomy {
   const s = Math.max(-0.3, Math.min(0.4, cog.squash.x));
-  const feet = ground - Math.round(cog.height + cog.hover);
+  const feet = ground - Math.round(cog.height);
   const leg = Math.max(2, LEG - Math.round(cog.crouch.x));
   const step = cog.walking ? Math.round(Math.abs(Math.sin(cog.walkPhase * Math.PI))) : 0;
   const bottom = feet - leg - step;
@@ -64,16 +63,16 @@ function drawShell(cog: Cog): void {
     for (let i = -half; i <= half; i++) {
       const edge = Math.abs(i) === half || y === 0 || y === ROWS - 1 || Math.abs(i) > (HALF[y - 1] ?? 0) || Math.abs(i) > (HALF[y + 1] ?? 0);
       const t = i / half;
-      let c = copper ? C.cop : C.teal;
-      if (t < -0.62) c = copper ? C.copHi : C.tealHi;
-      if (t > 0.5) c = copper ? C.copLo : C.tealLo;
-      if (seam) c = C.copLo;
+      let c = copper ? C.trim : C.shell;
+      if (t < -0.62) c = copper ? C.trimHi : C.shellHi;
+      if (t > 0.5) c = copper ? C.trimLo : C.shellLo;
+      if (seam) c = C.trimLo;
       if (edge) c = C.line;
       shell.set(MID + i, y, c);
     }
   }
   // Rivets on the base.
-  for (const i of [-8, 0, 8]) shell.set(MID + i, 23, C.copHi);
+  for (const i of [-8, 0, 8]) shell.set(MID + i, 23, C.trimHi);
 
   if (facing(cog) < 0) return drawBackPanel();
 
@@ -101,15 +100,15 @@ function drawShell(cog: Cog): void {
   // Speaker grille: lights up when Cog makes a noise.
   for (let i = 0; i < 4; i++) shell.rect(MID + 3 + i * 2, 18, 1, 2, cog.talking > 0 ? m.glow : C.line);
   // A dent and scratch on the other side; this shell has seen some desks.
-  shell.stamp(["##...", ".###."], MID - 10, 18, C.tealLo);
-  shell.set(MID - 8, 20, C.tealHi);
+  shell.stamp(["##...", ".###."], MID - 10, 18, C.shellLo);
+  shell.set(MID - 8, 20, C.shellHi);
 }
 
 /** Seen from behind: a screwed-on hatch, cooling slots, and a sticker someone was fond of. */
 function drawBackPanel(): void {
-  shell.rect(MID - 9, 7, 19, 12, C.tealLo);
-  shell.rect(MID - 8, 8, 17, 10, C.teal);
-  for (const x of [-7, 7]) for (const y of [9, 16]) shell.set(MID + x, y, C.copHi);
+  shell.rect(MID - 9, 7, 19, 12, C.shellLo);
+  shell.rect(MID - 8, 8, 17, 10, C.shell);
+  for (const x of [-7, 7]) for (const y of [9, 16]) shell.set(MID + x, y, C.trimHi);
   for (let i = 0; i < 3; i++) shell.rect(MID - 4, 10 + i * 2, 6, 1, C.line);
   shell.stamp([".#.#.", "#####", ".###.", "..#.."], MID + 3, 12, 0xff7f9e);
 }
@@ -117,11 +116,11 @@ function drawBackPanel(): void {
 function drawKey(px: Pixels, cog: Cog, x: number, y: number, side: number): void {
   // Everything is measured outward from the shell, on whichever side the key is.
   const out = (from: number, wide: number) => (side > 0 ? x + from : x - from - wide + 1);
-  px.rect(out(0, 4), y, 4, 2, C.copLo);
+  px.rect(out(0, 4), y, 4, 2, C.trimLo);
   // The wings turn around the shaft, so seen from the front their height changes.
   const turn = Math.cos(cog.keyPhase * Math.PI * 2);
   const r = Math.round(Math.abs(turn) * 5);
-  const face = turn > 0 ? C.cop : C.copLo;
+  const face = turn > 0 ? C.trim : C.trimLo;
   for (const dir of [-1, 1]) {
     for (let j = 0; j <= r; j++) {
       const yy = dir < 0 ? y - j : y + 1 + j;
@@ -130,11 +129,11 @@ function drawKey(px: Pixels, cog: Cog, x: number, y: number, side: number): void
       if (j > 1 && j < r) px.set(out(5, 1), yy, C.line);
     }
   }
-  px.rect(out(3, 5), y, 5, 2, C.copHi);
+  px.rect(out(3, 5), y, 5, 2, C.trimHi);
 }
 
 function drawAntenna(px: Pixels, cog: Cog, x: number, y: number): void {
-  px.rect(x - 2, y - 1, 5, 2, C.copLo);
+  px.rect(x - 2, y - 1, 5, 2, C.trimLo);
   let ax = x;
   let ay = y - 1;
   const bend = Math.max(-2, Math.min(2, cog.antenna.x));
@@ -142,7 +141,7 @@ function drawAntenna(px: Pixels, cog: Cog, x: number, y: number): void {
     const a = (bend * i) / 6;
     ax += Math.sin(a);
     ay -= Math.cos(a);
-    px.set(ax, ay, i % 2 ? C.copHi : C.cop);
+    px.set(ax, ay, i % 2 ? C.trimHi : C.trim);
   }
   const bx = Math.round(ax);
   const by = Math.round(ay);
@@ -158,41 +157,59 @@ function drawArm(px: Pixels, sx: number, sy: number, dir: number, hx: number, hy
   // Elbow sags outward, so the arm reads as a bendy cable.
   const ex = (sx + x) / 2 + dir * 2;
   const ey = (sy + y) / 2 + 1;
-  px.line(sx, sy, ex, ey, C.copLo, 2);
-  px.line(ex, ey, x, y, C.copLo, 2);
+  px.line(sx, sy, ex, ey, C.trimLo, 2);
+  px.line(ex, ey, x, y, C.trimLo, 2);
   // The hand goes on last, so its fingers close over the grip.
   if (held) px.sprite(held, x, y, dir < 0);
   px.rect(x - 2, y - 1, 5, 4, C.line);
   px.rect(x - 1, y - 2, 3, 6, C.line);
-  px.rect(x - 1, y - 1, 3, 4, C.copHi);
-  px.set(x + dir * 1, y + 2, C.cop);
+  px.rect(x - 1, y - 1, 3, 4, C.trimHi);
+  px.set(x + dir * 1, y + 2, C.trim);
 }
 
 function drawLeg(px: Pixels, x: number, top: number, feet: number, dir: number): void {
-  px.rect(x - 1, top - 1, 3, Math.max(1, feet - top), C.copLo);
+  px.rect(x - 1, top - 1, 3, Math.max(1, feet - top), C.trimLo);
   px.rect(x - 3 + (dir > 0 ? 1 : 0), feet - 3, 6, 3, C.line);
-  px.rect(x - 2 + (dir > 0 ? 1 : 0), feet - 3, 4, 2, C.cop);
+  px.rect(x - 2 + (dir > 0 ? 1 : 0), feet - 3, 4, 2, C.trim);
 }
 
-/** Darken what's already there, so the shadow suits any floor. */
-function drawShadow(px: Pixels, x: number, ground: number, spread: number): void {
-  for (let j = -2; j <= 2; j++) {
-    const w = Math.round(spread * Math.sqrt(1 - (j / 3) ** 2));
-    for (let i = -w; i <= w; i++) {
-      const v = px.raw(x + i, ground + j);
-      const dim = (shift: number) => Math.round(((v >>> shift) & 0xff) * 0.74) << shift;
-      if (v) px.setRaw(x + i, ground + j, (0xff000000 | dim(16) | dim(8) | dim(0)) >>> 0);
-    }
+/** See-through, so it suits whatever is behind the window. */
+function drawShadow(to: Pixels, x: number, ground: number, spread: number): void {
+  const px = to.close, f = to.fine;
+  x *= f; ground *= f; spread *= f;
+  for (let j = -2 * f; j <= 2 * f; j++) {
+    const w = Math.round(spread * Math.sqrt(1 - (j / (3 * f)) ** 2));
+    for (let i = -w; i <= w; i++) px.setRaw(x + i, ground + j, 0x42000000);
   }
 }
 
-export function drawScene(px: Pixels, cog: Cog, stage = new Stage()): void {
+/** Scarves and badges go on the shell itself, so they stretch, turn and lean with it. */
+function drawFitted({ prop, on }: Worn, away: boolean): void {
+  const [gx, gy] = prop.grip;
+  prop.rows.forEach((line, j) => [...line].forEach((c, i) => {
+    const rgb = prop.colours[c];
+    if (rgb !== undefined) shell.set(MID + (away ? gx - i : i - gx), SPOTS[on].row + j - gy, rgb);
+  }));
+}
+
+/** Hats and packs hang on Cog just as a prop hangs in its hand. */
+function drawHung(px: Pixels, cog: Cog, a: Anatomy, on: "head" | "back"): void {
+  const { row } = SPOTS[on];
+  for (const w of cog.wearing) if (w.on === on) {
+    const y = Math.round((row * a.height) / ROWS);
+    px.sprite({ prop: w.prop, tilt: 0 }, a.x + Math.round(a.lean * (1 - y / a.height)), a.top + y, facing(cog) < 0);
+  }
+}
+
+/** Cog and whatever it holds, on nothing: the window shows through everywhere else. */
+export function drawCog(px: Pixels, cog: Cog): void {
+  px.clear();
   const ground = groundLine(px.h);
-  stage.drawBack(px, ground);
 
   const a = anatomy(cog, ground);
-  if (stage.scene.floor !== "none") drawShadow(px, a.x, ground, Math.max(4, 17 - (cog.height + cog.hover) / 5));
+  drawShadow(px, a.x, ground, Math.max(4, 17 - cog.height / 5));
 
+  if (facing(cog) >= 0) drawHung(px, cog, a, "back");
   // Legs first, then everything behind the shell.
   const stride = cog.walking ? Math.sin(cog.walkPhase * Math.PI * 2) : 0;
   const dangle = cog.held ? Math.round(Math.sin(cog.walkPhase + cog.x) + 1) : 0;
@@ -219,6 +236,7 @@ export function drawScene(px: Pixels, cog: Cog, stage = new Stage()): void {
   drawAntenna(px, cog, a.x + shift(0), a.top);
 
   drawShell(cog);
+  for (const w of cog.wearing) if (w.on === "neck" || (w.on === "chest" && !away)) drawFitted(w, away);
   for (let row = 0; row < a.height; row++) {
     const sy = Math.floor((row * ROWS) / a.height);
     const half = Math.round(MID * a.wide);
@@ -226,6 +244,22 @@ export function drawScene(px: Pixels, cog: Cog, stage = new Stage()): void {
       const v = shell.raw(MID + Math.round(i / a.wide), sy);
       if (v) px.setRaw(a.x + i + shift(row), a.top + row, v);
     }
+  }
+
+  if (away) drawHung(px, cog, a, "back");
+  drawHung(px, cog, a, "head");
+
+  // Turned away, a rucksack would hide the arms, and with them all signs of work.
+  // Draw them again on top, then put back what is in front of the shell.
+  if (away && cog.wearing.some((w) => w.on === "back")) {
+    const half = Math.round(MID * a.wide), wide = 2 * half + 1, left = Math.max(0, a.x + shift(0) - half);
+    const f = px.fine, across = px.w * f;
+    const kept = Array.from({ length: a.height * f }, (_, i) => {
+      const row = a.top * f + i, from = row * across + left * f;
+      return row < 0 || row >= px.h * f ? undefined : { from, was: px.data.slice(from, from + Math.min(wide, px.w - left) * f) };
+    });
+    drawArms();
+    for (const k of kept) if (k) px.data.set(k.was, k.from);
   }
 
   // Facing us, arms go in front, so Cog can fold them or fiddle with its own panel.
@@ -237,5 +271,4 @@ export function drawScene(px: Pixels, cog: Cog, stage = new Stage()): void {
     if (p.age > 1.4 && Math.floor(p.age * 16) % 2) continue;
     px.stamp(e.rows, p.x + p.drift * p.age - 2, ground - p.y - 46 - p.age * 7, e.color);
   }
-  stage.drawFront(px, ground);
 }

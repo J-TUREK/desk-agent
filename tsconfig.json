@@ -12,5 +12,5 @@
     "skipLibCheck": true,
     "noEmit": true
   },
-  "include": ["src", "server", "mcp", "test", "vite.config.ts"]
+  "include": ["src", "server", "mcp", "test", "scripts", "app", "vite.config.ts", "vite.app.config.ts"]
 }

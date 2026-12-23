@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { parseAnimation } from "../src/animation";
 import { Cog } from "../src/cog";
 import { parseCommand, QUIET_SECONDS } from "../src/command";
-import { drawScene } from "../src/draw";
+import { drawCog } from "../src/draw";
 import { Performer } from "../src/performer";
 import { Pixels } from "../src/pixels";
 import { ROUTINES, Worker } from "../src/worker";
@@ -30,7 +30,7 @@ describe("working", () => {
     expect(cog.mood).toBe("focused");
     expect(w.label).toBe("Building · 0:20");
     const px = new Pixels(96, 96);
-    expect(() => drawScene(px, cog)).not.toThrow();
+    expect(() => drawCog(px, cog)).not.toThrow();
     run(100);
     expect(cog.asleep).toBe(false);
     w.set(false);
@@ -66,12 +66,12 @@ describe("working", () => {
     expect(cog.turn).toBe(1);
   });
 
-  it("says so when a job takes a while, and stops if it hears nothing more", () => {
+  it("keeps quiet however long it takes, and stops if it hears nothing more", () => {
     const { cog, p, w, run } = setup();
     w.set("Building");
-    run(26);
-    expect(p.bubble?.text).toContain("little while");
-    run(QUIET_SECONDS - 24);
+    run(200);
+    expect(p.bubble).toBeUndefined();
+    run(QUIET_SECONDS - 198);
     expect(w.task).toBeUndefined();
     expect(cog.working).toBe(false);
     expect(p.bubble?.text).toContain("stop here");
