@@ -9,17 +9,75 @@
     "mcp": "node mcp/server.ts",
     "build": "tsc --noEmit && vite build",
     "test": "vitest run",
-    "check": "tsc --noEmit"
+    "check": "tsc --noEmit",
+    "share": "node scripts/share.ts",
+    "build:app": "tsc --noEmit && vite build && vite build -c vite.app.config.ts --mode main && vite build -c vite.app.config.ts --mode preload",
+    "app": "npm run build:app && electron .",
+    "package": "npm run build:app && electron-builder"
   },
   "devDependencies": {
     "@modelcontextprotocol/client": "^2.6.0",
     "@types/node": "^26.6.12",
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0",
     "typescript": "^7.1.2",
     "vite": "^8.4.5",
     "vitest": "^4.1.12"
   },
   "dependencies": {
+    "@fontsource/hanken-grotesk": "^5.3.1",
     "@modelcontextprotocol/server": "^2.6.0",
     "zod": "^4.6.7"
+  },
+  "description": "A small character in the corner of your screen, whose brain holds your work and what matters to it",
+  "main": "dist-app/main.js",
+  "build": {
+    "appId": "uk.deskagent.cog",
+    "productName": "Cog",
+    "directories": {
+      "output": "release",
+      "buildResources": "app/icons"
+    },
+    "files": [
+      "dist/**",
+      "dist-app/**",
+      "data/animations.json",
+      "package.json",
+      "!node_modules/**",
+      "!data/local/**"
+    ],
+    "mac": {
+      "category": "public.app-category.productivity",
+      "target": [
+        "dir"
+      ],
+      "icon": "app/icons/icon.png",
+      "identity": "-",
+      "extendInfo": {
+        "LSUIElement": true
+      }
+    },
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "zip",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "app/icons/icon.png"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false
+    },
+    "publish": null
   }
 }

@@ -1,12 +1,10 @@
 import "./style.css";
 import { Cog } from "./cog";
-import { drawScene, faceY, headTop, groundLine, hitTest } from "./draw";
+import { drawCog, faceY, headTop, groundLine, hitTest } from "./draw";
 import { Link } from "./link";
 import { Performer } from "./performer";
 import { Pixels } from "./pixels";
-import { parseScene, type Scene } from "./scene";
 import { Speaker } from "./sounds";
-import { Stage } from "./stage";
 import { Worker } from "./worker";
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -15,22 +13,25 @@ const ctx = canvas.getContext("2d")!;
 const speaker = new Speaker();
 const still = matchMedia("(prefers-reduced-motion: reduce)");
 const cog = new Cog(48, (s) => speaker.play(s), Math.random, still.matches);
-const stage = new Stage(still.matches);
 
-// ---- stage: one scene pixel is a whole number of screen pixels ----
+// ---- canvas: one of Cog's pixels is a whole number of screen pixels ----
 let px = new Pixels(1, 1);
 let image = new ImageData(1, 1);
 let scale = 1;
+/** Small pixels to a whole one, for tilted props and arms to have finer edges. */
+const FINE = 2;
 let placed = false;
 
 function resize(): void {
   const w = innerWidth;
   const h = innerHeight;
   scale = Math.max(1, Math.floor(Math.min(w / 84, h / 84)));
-  px = new Pixels(Math.ceil(w / scale), Math.ceil(h / scale));
-  image = new ImageData(new Uint8ClampedArray(px.data.buffer as ArrayBuffer), px.w, px.h);
-  canvas.width = px.w;
-  canvas.height = px.h;
+  // On an ordinary screen, only an even scale can be halved without some pixels coming out wider.
+  if (devicePixelRatio % 2 && scale > FINE) scale -= scale % FINE;
+  px = new Pixels(Math.ceil(w / scale), Math.ceil(h / scale), scale < FINE ? 1 : FINE);
+  image = new ImageData(new Uint8ClampedArray(px.data.buffer as ArrayBuffer), px.close.w, px.close.h);
+  canvas.width = px.close.w;
+  canvas.height = px.close.h;
   canvas.style.width = `${px.w * scale}px`;
   canvas.style.height = `${px.h * scale}px`;
   if (!placed) cog.x = px.w / 2;
@@ -77,6 +78,7 @@ canvas.addEventListener("pointerup", () => {
   else {
     performer.dismiss();
     cog.poke(zone ?? "body");
+    link.tell("care", { how: zone === "key" ? "wind" : "poke" });
   }
   press = undefined;
 });
@@ -109,23 +111,14 @@ mute.addEventListener("click", () => {
 });
 
 // ---- agent commands and speech ----
-const performer = new Performer(cog, setScene);
+const performer = new Performer(cog);
 const worker = new Worker(cog, performer);
 const link = new Link(({ work, workedFor, ...beats }) => {
   if (work !== undefined) worker.set(work, workedFor);
   else worker.heard();
   if (Object.keys(beats).length) performer.add(beats);
-});
+}, (wearing) => { cog.wearing = wearing; });
 
-// The scenery stays put when the page is reloaded.
-function setScene(scene: Scene): void {
-  stage.show(scene);
-  localStorage.setItem("cog.scene", JSON.stringify(scene));
-}
-try {
-  const saved = parseScene(JSON.parse(localStorage.getItem("cog.scene") ?? "null"));
-  if (saved.ok) stage.show(saved.scene);
-} catch { /* Unreadable, so start at the desk. */ }
 const bubble = $("bubble");
 const announce = $("announce");
 const job = $("job");
@@ -144,13 +137,16 @@ function showBubble(): void {
   // textContent, never innerHTML: whatever the agent sends is only ever shown as text.
   const text = still.matches ? b.text : performer.spoken;
   if (bubble.textContent !== text) bubble.textContent = text;
+  const ground = groundLine(px.h);
   const x = cog.x * scale;
   const w = bubble.offsetWidth;
   const left = Math.max(8, Math.min(innerWidth - w - 8, x - w / 2));
-  const top = Math.max(8, headTop(cog, groundLine(px.h)) * scale - bubble.offsetHeight - 12);
+  const top = Math.max(8, headTop(cog, ground) * scale - bubble.offsetHeight - 12);
   bubble.style.transform = `translate(${Math.round(left)}px, ${Math.round(top)}px)`;
   bubble.style.setProperty("--tail", `${Math.round(Math.max(14, Math.min(w - 14, x - left)))}px`);
 }
+
+const report = () => link.report({ visible: !document.hidden, mood: cog.mood, asleep: cog.asleep, muted: speaker.muted });
 
 // ---- loop ----
 let before = performance.now();
@@ -159,15 +155,12 @@ function frame(now: number): void {
   const dt = (now - before) / 1000;
   performer.update(dt);
   worker.update(dt);
-  stage.update(dt);
-  cog.floating = !!stage.scene.float;
-  cog.spot = stage.scene.stay ? px.w / 2 : undefined;
   cog.update(dt);
   before = now;
-  drawScene(px, cog, stage);
+  drawCog(px, cog);
   ctx.putImageData(image, 0, 0);
   showBubble();
-  link.report({ visible: !document.hidden, mood: cog.mood, asleep: cog.asleep, muted: speaker.muted });
+  report();
   if (job.textContent !== worker.label) job.textContent = worker.label;
   job.hidden = !worker.label;
   const label = worker.task ? `busy with: ${worker.task}` : cog.asleep ? "asleep" : `feeling ${cog.mood}`;
@@ -181,8 +174,8 @@ requestAnimationFrame(frame);
 
 // No frames are drawn while the tab is hidden, so say so straight away.
 document.addEventListener("visibilitychange", () => {
-  link.report({ visible: !document.hidden, mood: cog.mood, asleep: cog.asleep, muted: speaker.muted });
+  report();
 });
 
 // Lets me poke at Cog from the dev console; stripped from production builds.
-if (import.meta.env.DEV) Object.assign(window, { cog, stage, worker });
+if (import.meta.env.DEV) Object.assign(window, { cog, worker, performer });

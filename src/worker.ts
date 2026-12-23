@@ -55,7 +55,6 @@ export class Worker {
   /** Seconds since an agent last said anything. */
   private quiet = 0;
   private routine = 0;
-  private nextNote = 25;
   constructor(private cog: Cog, private performer: Performer) {}
 
   /** Start or rename the job, or end it with false. `already` is how long it has been going. */
@@ -64,7 +63,6 @@ export class Worker {
     if (task === false) return this.stop();
     if (this.task === undefined) {
       this.elapsed = already;
-      this.nextNote = already < 25 ? 25 : already + 60;
       this.routine = 0;
     }
     this.task = task;
@@ -88,12 +86,6 @@ export class Worker {
     }
     // Anything the agent asks for comes first: Cog turns round for it, then goes back to work.
     if (this.performer.busy) { this.cog.facingAway = false; return; }
-    if (this.elapsed >= this.nextNote) {
-      const minutes = Math.floor(this.elapsed / 60);
-      this.nextNote = this.elapsed + (minutes ? 120 : 45);
-      this.performer.add({ do: "wave", say: minutes ? `${minutes} minute${minutes > 1 ? "s" : ""} in, and still going.` : "This one's taking a little while." });
-      return;
-    }
     this.cog.facingAway = true;
     if (this.cog.currentAction) return;
     const { frames, props, ...rest } = ROUTINES[this.routine % ROUTINES.length]!;

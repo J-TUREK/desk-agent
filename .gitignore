@@ -1,5 +1,9 @@
 node_modules/
 dist/
+dist-app/
+release/
 .DS_Store
 .claude/
 *.tmp
+# What this Cog has learned, and the life it has led
+data/local/

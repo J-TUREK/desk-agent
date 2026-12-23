@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { ACTIONS, type ActionName } from "../src/actions";
 import { Cog } from "../src/cog";
-import { drawScene, groundLine, hitTest } from "../src/draw";
+import { drawCog, groundLine, hitTest } from "../src/draw";
 import { MOOD_NAMES } from "../src/moods";
 import { Pixels } from "../src/pixels";
 import { EMOTES, EYES } from "../src/sprites";
@@ -83,7 +83,7 @@ describe("drawing", () => {
       c.perform({ mood: m, stay: true }, 5);
       run(c, 0.5);
       const px = new Pixels(96, 96);
-      drawScene(px, c);
+      drawCog(px, c);
       return px.data.join();
     });
     expect(new Set(looks).size).toBe(MOOD_NAMES.length);
@@ -94,8 +94,10 @@ describe("drawing", () => {
       const c = make();
       c.do(a);
       const px = new Pixels(96, 96);
-      for (let i = 0; i < 30; i++) { c.update(0.05); drawScene(px, c); }
-      expect(px.data.every((v) => v !== 0)).toBe(true);
+      for (let i = 0; i < 30; i++) { c.update(0.05); drawCog(px, c); }
+      expect(px.data.filter((v) => v !== 0).length).toBeGreaterThan(500);
+      // Nothing around Cog, so the window can show through.
+      expect(px.raw(0, 0)).toBe(0);
     }
   });
 

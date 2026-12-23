@@ -1,5 +1,5 @@
 * { box-sizing: border-box; }
-html, body { margin: 0; height: 100%; overflow: hidden; background: #4e3e58; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: #1b2036; }
 #stage { display: block; image-rendering: pixelated; touch-action: none; user-select: none; }
 #stage:focus-visible { outline: 3px solid #ffd166; outline-offset: -3px; }
 #controls {
@@ -30,3 +30,15 @@ button:focus-visible { outline: 2px solid #ffd166; outline-offset: 2px; }
   width: 12px; height: 8px; background: #142c38;
 }
 #announce { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+/* In a corner window there is only room for Cog: the job goes along the top, clear of him, and the
+   button waits until it's wanted. */
+@media (max-width: 420px) {
+  #job { position: fixed; inset: 0 0 auto 0; padding: 4px 6px; font-size: 10px; text-align: center; border-width: 0 0 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #controls { padding: 4px; justify-content: flex-end; }
+  #mute { font-size: 10px; padding: 4px 6px; }
+  #bubble { font-size: 12px; padding: 7px 9px; }
+}
+@media (max-width: 420px) and (hover: hover) {
+  #mute { opacity: 0; }
+  body:hover #mute, #mute:focus-visible { opacity: 1; }
+}

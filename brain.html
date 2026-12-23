@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Brain</title>
+    <link rel="icon" href="data:," />
+  </head>
+  <body>
+    <main id="room">
+      <canvas id="dial" role="img" aria-label="A dial. The outer wheels hold background about you. Inside are Now, Next and Later, with a cluster for each thing. Bigger clusters are bigger tasks."></canvas>
+      <section id="head"></section>
+      <nav id="keys" aria-label="Everything on the dial"></nav>
+      <section id="note" aria-label="Details"></section>
+      <form id="add"><label for="new">Add something</label><div class="field"><input id="new" maxlength="48" autocomplete="off" placeholder="A few words" /><button>Add</button></div></form>
+      <aside id="who"></aside>
+    </main>
+    <script type="module" src="/src/desk/page.ts"></script>
+  </body>
+</html>

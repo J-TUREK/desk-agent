@@ -19,7 +19,7 @@ describe("command checking", () => {
   });
   it.each([
     [null], [[]], ["hop"], [{}], [{ do: "explode" }], [{ mood: "toString" }], [{ html: "<b>hi</b>" }],
-    [{ say: "" }], [{ say: 5 }], [{ say: "x".repeat(141) }], [{ stay: true }], [{ mood: "calm", stay: "yes" }],
+    [{ say: "" }], [{ say: 5 }], [{ say: "x".repeat(141) }], [{ stay: true }], [{ scene: "desk" }], [{ do: "point", at: "lamp" }], [{ mood: "calm", stay: "yes" }],
   ])("rejects %j", (bad) => expect(parseCommand(bad).ok).toBe(false));
   it("flattens line breaks and control characters", () => {
     expect(parseCommand({ say: " a\n\n\u0007b " })).toEqual({ ok: true, command: { say: "a b" } });
@@ -90,7 +90,7 @@ describe("server and MCP", () => {
   let port = 0;
   let client: Client;
   const dir = mkdtempSync(join(tmpdir(), "cog-"));
-  const file = join(dir, "data", "animations.json");
+  const file = join(dir, "data", "local", "animations.json");
   beforeAll(async () => {
     const hub = createHub(createLibraries(join(dir, "data")));
     http = createServer((q, s) => void hub(q, s, () => s.writeHead(404).end()));
@@ -114,6 +114,13 @@ describe("server and MCP", () => {
       r.end(body);
     });
   const json = { "content-type": "application/json" };
+  /** The next command a window hears, leaving out news of Cog's life. */
+  const hear = async (reader: { read(): Promise<{ value?: string }> }) => {
+    for (;;) {
+      const found = (await reader.read()).value!.split("\n\n").find((m) => m.startsWith("data: "));
+      if (found) return found;
+    }
+  };
 
   it("refuses other sites, other host names, forms and oversized bodies", async () => {
     expect(await post(json)).toBe(200);
@@ -125,7 +132,7 @@ describe("server and MCP", () => {
 
   it("offers the vocabulary and carries a command from agent to window", async () => {
     const { tools } = await client.listTools();
-    expect(tools.map((t) => t.name).sort()).toEqual(["cog", "cog_forget", "cog_paint", "cog_status", "cog_teach"]);
+    expect(tools.map((t) => t.name).sort()).toEqual(["brain_item", "brain_look", "brain_remove", "brain_ring", "cog", "cog_forget", "cog_prop", "cog_status", "cog_teach", "cog_wear"]);
     expect(JSON.stringify(tools)).toContain("tinker");
 
     const closed = await client.callTool({ name: "cog", arguments: { do: "hop" } });
@@ -139,7 +146,7 @@ describe("server and MCP", () => {
 
     const sent = await client.callTool({ name: "cog", arguments: { mood: "happy", say: "Hello" } });
     expect(JSON.stringify(sent.content)).toContain("Sent to Cog");
-    expect((await reader.read()).value).toBe('data: {"mood":"happy","say":"Hello"}\n\n');
+    expect(await hear(reader)).toBe('data: {"mood":"happy","say":"Hello"}');
 
     const bad = await client.callTool({ name: "cog", arguments: { do: "explode" } });
     expect(bad.isError).toBe(true);
@@ -151,56 +158,61 @@ describe("server and MCP", () => {
       const r = await client.callTool({ name, arguments: args as Record<string, unknown> });
       return { text: JSON.stringify(r.content), bad: r.isError === true };
     };
-    const nod = { name: "nod", about: "Yes", frames: [{ at: 0, look: [0, -1] }, { at: 0.4, look: [0, 1] }] };
+    const nod = { name: "yes-nod", about: "Yes", frames: [{ at: 0, look: [0, -1] }, { at: 0.4, look: [0, 1] }] };
 
     expect((await use("cog_teach", { ...nod, name: "draft", keep: false })).text).toContain("Not saved");
     expect((await use("cog", { do: "draft" })).bad).toBe(true);
     expect((await use("cog_teach", { ...nod, name: "hop" })).text).toContain("built in");
     expect((await use("cog_teach", nod)).text).toContain("Learned");
     expect(JSON.parse(readFileSync(file, "utf8"))).toEqual([nod]);
-    expect((await use("cog_status", {})).text).toContain("nod");
+    expect((await use("cog_status", {})).text).toContain("yes-nod");
 
     const stop = new AbortController();
     const events = await fetch(`${base}/api/events?id=w2`, { signal: stop.signal });
     const reader = events.body!.pipeThrough(new TextDecoderStream()).getReader();
     await reader.read();
-    expect((await use("cog", { say: "Well?", then: [{ do: "nod" }] })).bad).toBe(false);
-    const wire = (await reader.read()).value!;
+    expect((await use("cog", { say: "Well?", then: [{ do: "yes-nod" }] })).bad).toBe(false);
+    const wire = await hear(reader);
     expect(JSON.parse(wire.slice(6))).toEqual({ say: "Well?", then: [{ animate: nod }] });
     expect(parseCommand(JSON.parse(wire.slice(6))).ok).toBe(true);
     stop.abort();
 
-    expect((await use("cog_forget", { name: "nod" })).bad).toBe(false);
-    expect((await use("cog", { do: "nod" })).bad).toBe(true);
+    expect((await use("cog_forget", { name: "yes-nod" })).bad).toBe(false);
+    expect((await use("cog", { do: "yes-nod" })).bad).toBe(true);
   });
 
-  it("paints scenes, and carries a job over to a window that opens later", async () => {
+  it("dresses Cog in props, one to a spot", async () => {
     const use = async (name: string, args: object) => {
       const r = await client.callTool({ name, arguments: args as Record<string, unknown> });
       return { text: JSON.stringify(r.content), bad: r.isError === true };
     };
-    const dusk = { name: "dusk", sky: ["#402050"], floor: "none", layers: [{ circle: 5, colour: "#ffffff" }] };
-    expect((await use("cog", { scene: "dusk" })).bad).toBe(true);
-    expect((await use("cog_paint", { ...dusk, play: false })).text).toContain("Not shown yet");
-    expect((await use("cog", { scene: "dusk", work: "Painting the sky" })).bad).toBe(false);
-    expect((await use("cog_status", {})).text).toContain("Painting the sky, 0s");
+    const cap = { name: "cap", on: "head", rows: ["rrr"], colours: { r: "#ff0000" }, grip: [1, 0] };
+    expect((await use("cog_prop", cap)).text).toContain("can now wear");
+    expect((await use("cog_prop", { ...cap, name: "crown" })).bad).toBe(false);
+    expect((await use("cog_wear", { wear: ["cap", "crown"] })).text).toContain("Only one");
+    expect((await use("cog_wear", { wear: ["racket"] })).bad).toBe(true);
+    expect((await use("cog_wear", { wear: ["cap"] })).bad).toBe(false);
+    expect((await use("cog_status", {})).text.replaceAll("\\", "")).toContain('"wearing":["cap"]');
+    expect((await use("cog_wear", { wear: [] })).bad).toBe(false);
+  });
 
+  it("carries a job over to a window that opens later", async () => {
+    await client.callTool({ name: "cog", arguments: { work: "Counting sheep" } });
     const stop = new AbortController();
     const events = await fetch(`${base}/api/events?id=w3`, { signal: stop.signal });
     const reader = events.body!.pipeThrough(new TextDecoderStream()).getReader();
     let got = "";
     while (!got.includes("workedFor")) got += (await reader.read()).value;
-    expect(got).toContain('{"work":"Painting the sky","workedFor":0}');
-    await use("cog", { scene: "dusk", work: false });
-    expect(JSON.parse((await reader.read()).value!.slice(6))).toEqual({ scenery: dusk, work: false });
+    expect(got).toContain('{"work":"Counting sheep","workedFor":0}');
+    await client.callTool({ name: "cog", arguments: { work: false } });
+    expect(await hear(reader)).toBe('data: {"work":false}');
     stop.abort();
-    expect((await use("cog_status", {})).text).toContain("Job: none");
-    expect((await use("cog_forget", { name: "dusk", kind: "scene" })).bad).toBe(false);
+    expect(JSON.stringify(await client.callTool({ name: "cog_status", arguments: {} }))).toContain("Job: none");
   });
 
   it("never overwrites a library it can't read, and still does everything else", async () => {
     writeFileSync(file, "[oops");
-    const nod = { name: "nod", frames: [{ at: 0 }, { at: 0.4, lean: 2 }] };
+    const nod = { name: "yes-nod", frames: [{ at: 0 }, { at: 0.4, lean: 2 }] };
     expect((await client.callTool({ name: "cog_teach", arguments: nod })).isError).toBe(true);
     expect((await client.callTool({ name: "cog", arguments: { do: "hop" } })).isError).toBe(false);
     expect(JSON.stringify(await client.callTool({ name: "cog_status", arguments: {} }))).toContain("not valid JSON");
