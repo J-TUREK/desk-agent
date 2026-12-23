@@ -1,0 +1,5 @@
+{
+  "mcpServers": {
+    "cog": { "command": "node", "args": ["mcp/server.ts"] }
+  }
+}
